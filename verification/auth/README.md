@@ -247,7 +247,7 @@ path of their group is in the current library.
 Promise: with their username in any case and their password, people get into their own account, whoever else signs
 up (`OwnerCanSignIn`), and the exact name always finds its own account (`ExactNameFindsItsAccount`); nobody gets a
 name that differs only in case from another account's (`NoNewPair`), is told so instead of a 500
-(`NameClashIsToldSo`), is not refused their own name in another case (`OwnNameInAnotherCase`), and `createuser --update` sets the password of the account whose name was typed when there is one (`UpdateKeepsTheTypedAccount`).
+(`NameClashIsToldSo`), is not refused their own name in another case (`OwnNameInAnotherCase`), `createuser --update` sets the password of the account whose name was typed when there is one (`UpdateKeepsTheTypedAccount`), and `createadmin --update` that of the superuser whose name was typed when there is one (`AdminUpdateKeepsTheTypedAdmin`).
 
 | Action | Backend |
 |---|---|
@@ -255,12 +255,12 @@ name that differs only in case from another account's (`NoNewPair`), is told so 
 | `Check` | `is_taken` (`apps/backend/api/accounts/usernames.py`): an account whose `folded` name (NFKC, lower case) is the same, besides the renamed one |
 | `Write` of a creator | `SignupUserSerializer` (open sign-up, first-time setup), `UserSerializer.create` (an admin adds a user), `createadmin`, `createuser`, and `NoLocalSignupAccountAdapter.populate_username` in `SSOSocialAccountAdapter.save_user`, which takes another name instead of being refused |
 | `Write` of a renamer | `ManageUserSerializer.update` and `UserForm` in `apps/backend/api/admin.py` (the Django admin) |
-| `Update` | `createuser --update`: the first of `accounts_named(typed name)`, the exact name first |
+| `Update` | `createuser --update` (`u1`): the first of `accounts_named(typed name)`, the exact name first. `createadmin --update` (`a1`, `_existing_admin` in `apps/backend/api/management/commands/createadmin.py`): the same order among the superusers of that name (`Admins`, ids 1 and 3), then among the other accounts |
 | `SignIn` | `AUTHENTICATION_BACKENDS`: `ModelBackend` for the exact name, then `AnyCaseUsernameBackend` (`apps/backend/api/accounts/sign_in_backend.py`), which tries the password on every account of that name, the lower-case one first, then the oldest. The token endpoint, Basic auth and the Django admin's login all go through it |
 
 Constants: `Pair` (the server already has accounts whose names differ only in case), `Fold` (names are compared
 whatever their case and stored in lower case), `ExceptSelf` (a rename leaves out its own account), `Locked`,
-`TryAll` (`FALSE` is allauth's backend, which signs nobody in when two accounts match), `ExactFirst` (`createuser --update` looks up the name as typed; `FALSE` is the folded name).
+`TryAll` (`FALSE` is allauth's backend, which signs nobody in when two accounts match), `ExactFirst` (`createuser --update` looks up the name as typed; `FALSE` is the folded name), `AdminExactFirst` (the same for `createadmin --update`).
 
 | Config | Pair | Fold | ExceptSelf | Locked | TryAll | Kind | Expected |
 |---|---|---|---|---|---|---|---|
@@ -272,6 +272,7 @@ whatever their case and stored in lower case), `ExceptSelf` (a rename leaves out
 | UsernameCaseBrokenUnlocked | FALSE | TRUE | TRUE | FALSE | TRUE | mutation | NameClashIsToldSo |
 | UsernameCaseBrokenOwnName | FALSE | TRUE | FALSE | TRUE | TRUE | mutation | OwnNameInAnotherCase |
 | UsernameCaseBrokenUpdateLookup | TRUE | TRUE | TRUE | TRUE | TRUE | mutation (`ExactFirst = FALSE`, `createuser --update` before this fix) | UpdateKeepsTheTypedAccount |
+| UsernameCaseBrokenAdminUpdateLookup | TRUE | TRUE | TRUE | TRUE | TRUE | mutation (`AdminExactFirst = FALSE`, `createadmin --update` before this fix) | AdminUpdateKeepsTheTypedAdmin |
 
 Two accounts of one name that also have the same password are told apart by the exact name only. The model leaves
 out letters outside ASCII (`folded` compares them in Python, the same on PostgreSQL and SQLite) and Django's

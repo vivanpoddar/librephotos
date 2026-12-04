@@ -17,6 +17,10 @@
 (* lower-case one, then the oldest. ExactFirst = FALSE looks up the folded   *)
 (* name instead (the code of 1.7.0), which hands the password of "Bob" to    *)
 (* "bob" whenever both exist.                                                *)
+(* createadmin --update (a1) looks among the superusers of that name first,  *)
+(* then among the other accounts; Admins are the superusers. AdminExactFirst *)
+(* = FALSE looks up the folded name, which hands the password of the        *)
+(* superuser "Bob" to the superuser "bob".                                   *)
 (*                                                                           *)
 (* SignIn is the two AUTHENTICATION_BACKENDS that the token endpoint, Basic  *)
 (* auth and the Django admin's login share: ModelBackend looks for the exact *)
@@ -29,9 +33,11 @@
 (* has the smaller id. Names with capitals come from createadmin of the old  *)
 (* single-container image, the Django admin and API sign-ups.                *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS Creators, Renamers, Pair, Fold, ExceptSelf, Locked, TryAll, ExactFirst
+CONSTANTS Creators, Renamers, Pair, Fold, ExceptSelf, Locked, TryAll, ExactFirst,
+          AdminExactFirst
 Requests == Creators \cup Renamers
-Updaters == {"u1"}
+Updaters == {"u1", "a1"}
+Admins == {1, 3}
 None == "none"
 BobNames == {"Bob", "BOB", "bob"}
 Wanted == BobNames \cup {"Zoe", "zoe"}
@@ -59,13 +65,13 @@ TypeOK == /\ \A a \in accounts : a.id \in 1..(4 + Cardinality(Creators))
           /\ lock \in Requests \cup {None}
           /\ clash \in BOOLEAN /\ refusedFree \in BOOLEAN
           /\ typed \in [Updaters -> Wanted]
-          /\ updated \in [Updaters -> BOOLEAN] /\ missed \in BOOLEAN
+          /\ updated \in [Updaters -> BOOLEAN] /\ missed \in [Updaters -> BOOLEAN]
 
 Init == /\ accounts = Old /\ pc = [r \in Requests |-> "hold"]
         /\ want \in [Requests -> Wanted] /\ target \in [Renamers -> OldIds]
         /\ lock = None /\ clash = FALSE /\ refusedFree = FALSE
         /\ typed \in [Updaters -> Wanted]
-        /\ updated = [u \in Updaters |-> FALSE] /\ missed = FALSE
+        /\ updated = [u \in Updaters |-> FALSE] /\ missed = [u \in Updaters |-> FALSE]
 
 Stored(r) == IF Fold THEN Lower(want[r]) ELSE want[r]
 Self(r) == IF r \in Renamers THEN {a \in accounts : a.id = target[r]} ELSE {}
@@ -102,16 +108,19 @@ Write(r) ==
 
 Step(r) == Hold(r) \/ Check(r) \/ Write(r)
 
-Looked(u) == IF ExactFirst THEN typed[u] ELSE Lower(typed[u])
+Exact(u) == IF u = "a1" THEN AdminExactFirst ELSE ExactFirst
+Looked(u) == IF Exact(u) THEN typed[u] ELSE Lower(typed[u])
 Rank(a, u) == (IF a.name # Looked(u) THEN 100 ELSE 0)
               + (IF a.name # Lower(Looked(u)) THEN 10 ELSE 0) + a.id
 Matches(u) == {a \in accounts : Alike(a.name, typed[u])}
-Chosen(u) == CHOOSE a \in Matches(u) : \A b \in Matches(u) : Rank(a, u) <= Rank(b, u)
+Superusers(u) == {a \in Matches(u) : a.id \in Admins}
+Pool(u) == IF u = "a1" /\ Superusers(u) # {} THEN Superusers(u) ELSE Matches(u)
+Chosen(u) == CHOOSE a \in Pool(u) : \A b \in Pool(u) : Rank(a, u) <= Rank(b, u)
 Update(u) ==
   /\ ~updated[u]
   /\ updated' = [updated EXCEPT ![u] = TRUE]
-  /\ missed' = (missed \/ (Matches(u) # {} /\
-                 (\E a \in accounts : a.name = typed[u]) /\ Chosen(u).name # typed[u]))
+  /\ missed' = [missed EXCEPT ![u] = @ \/ (Pool(u) # {} /\
+                 (\E a \in Pool(u) : a.name = typed[u]) /\ Chosen(u).name # typed[u])]
   /\ UNCHANGED <<accounts, pc, want, target, lock, clash, refusedFree, typed>>
 
 Next == (\E r \in Requests : Step(r)) \/ (\E u \in Updaters : Update(u))
@@ -147,6 +156,9 @@ NameClashIsToldSo == ~clash
 OwnNameInAnotherCase == ~refusedFree
 (* createuser --update sets the password of the account whose name was      *)
 (* typed whenever there is one.                                              *)
-UpdateKeepsTheTypedAccount == ~missed
+UpdateKeepsTheTypedAccount == ~missed["u1"]
+(* createadmin --update sets the password of the superuser whose name was    *)
+(* typed whenever there is one.                                              *)
+AdminUpdateKeepsTheTypedAdmin == ~missed["a1"]
 EveryRequestEnds == \A r \in Requests : <>(pc[r] \in {"done", "refused"})
 =============================================================================

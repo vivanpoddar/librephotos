@@ -370,6 +370,40 @@ class CommandTest(TestCase):
         self.assertTrue(lower.check_password("newer"))
         self.assertTrue(upper.check_password("new"))
 
+    def test_createadmin_update_with_both_admins_changes_the_typed_one(self):
+        upper = create_test_user(username="Carol", password=PASSWORD, is_admin=True)
+        lower = create_test_user(username="carol", password=PASSWORD, is_admin=True)
+
+        with admin_password_env("new-secret-pw"):
+            call_command("createadmin", "-u", "Carol", "")
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(upper.check_password("new-secret-pw"))
+        self.assertTrue(lower.check_password(PASSWORD))
+
+        with admin_password_env("newer-secret-pw"):
+            call_command("createadmin", "-u", "carol", "")
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(lower.check_password("newer-secret-pw"))
+        self.assertTrue(upper.check_password("new-secret-pw"))
+
+    def test_createadmin_update_prefers_an_admin_to_a_plain_account_of_the_typed_name(
+        self,
+    ):
+        admin = create_test_user(username="Admin", password="old", is_admin=True)
+        plain = create_test_user(username="admin", password="other")
+
+        with admin_password_env("new-secret-pw"):
+            call_command("createadmin", "-u", "admin", "")
+
+        admin.refresh_from_db()
+        plain.refresh_from_db()
+        self.assertTrue(admin.check_password("new-secret-pw"))
+        self.assertTrue(plain.check_password("other"))
+
     def test_createuser_still_stores_a_new_name_in_lower_case(self):
         call_command("createuser", "Erin", "e@example.com", "--password", "pw")
 

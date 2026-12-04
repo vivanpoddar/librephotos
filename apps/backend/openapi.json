@@ -12281,6 +12281,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "username",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "description": "The album must be this user's: the exact name first, then any case"
           }
         ],
         "tags": [

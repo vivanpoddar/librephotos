@@ -255,8 +255,8 @@ const domains: Record<string, Domain> = {
         after: photoGridKeys.userAlbumView("7", false, "", "all"),
       },
       usePublicAlbumQuery: {
-        before: ["photoGrid", "publicAlbum", "summer"],
-        after: photoGridKeys.publicAlbum("summer"),
+        before: ["photoGrid", "publicAlbum", "summer", ""],
+        after: photoGridKeys.publicAlbumView("summer", ""),
       },
       useFetchAutoAlbumQuery: { before: ["photoGrid", "autoAlbum", "8"], after: photoGridKeys.autoAlbum("8") },
       useFetchPlaceAlbumQuery: {

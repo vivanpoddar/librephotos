@@ -24,6 +24,8 @@ const stubs = vi.hoisted(() => ({
   options: undefined as RouteOptions | undefined,
   album: undefined as UserAlbum | undefined,
   slugsFetched: [] as string[],
+  namesFetched: [] as Array<string | undefined>,
+  currentUser: undefined as { username: string } | undefined,
   days: { data: [], isLoading: false },
 }));
 
@@ -39,8 +41,9 @@ vi.mock("@tanstack/react-router", async importOriginal => {
 });
 vi.mock("../../api_client/urls", () => ({ serverAddress: "", shareAddress: "" }));
 vi.mock("../../api_client/albums/hooks", () => ({
-  usePublicAlbumQuery: (slug: string) => {
+  usePublicAlbumQuery: (slug: string, username?: string) => {
     stubs.slugsFetched.push(slug);
+    stubs.namesFetched.push(username);
     return { data: slug ? stubs.album : undefined };
   },
   // One result for every render: the page copies it into state when it changes.
@@ -48,7 +51,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
   useDateAlbumDayPages: () => () => {},
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
-  useCurrentUserSelfDetailsQuery: () => ({ data: undefined }),
+  useCurrentUserSelfDetailsQuery: () => ({ data: stubs.currentUser }),
 }));
 vi.mock("../../components/sharing/usePublicPageTitle", () => ({ usePublicPageTitle: () => {} }));
 vi.mock("../../components/photolist/PhotoListView", () => ({
@@ -100,6 +103,8 @@ beforeAll(async () => {
 beforeEach(() => {
   stubs.album = albumOf("ann");
   stubs.slugsFetched = [];
+  stubs.namesFetched = [];
+  stubs.currentUser = undefined;
 });
 
 afterEach(async () => {
@@ -120,8 +125,33 @@ describe("a user's public page with ?album=", () => {
     expect(container.querySelector("h1")?.textContent).not.toBe("Porto 2025");
   });
 
+  it("asks for the album together with the page's name", async () => {
+    await renderPage("?album=porto");
+    expect(stubs.namesFetched).toContain("ann");
+  });
+
+  it("shows the album of an account whose name has capitals", async () => {
+    stubs.album = albumOf("Ann");
+    const container = await renderPage("?album=porto");
+    expect(container.querySelector("h1")?.textContent).toBe("Porto 2025");
+  });
+
   it("reads no album without the parameter", async () => {
     await renderPage("");
     expect(stubs.slugsFetched.every(slug => slug === "")).toBe(true);
+  });
+});
+
+describe("a user's public page title", () => {
+  it("is the visitor's own page whatever the case of the name", async () => {
+    stubs.currentUser = { username: "Ann" };
+    const container = await renderPage("");
+    expect(container.querySelector("h1")?.textContent).toBe(i18n.t("sidemenu.mypublicphotos"));
+  });
+
+  it("names another user's page after them", async () => {
+    stubs.currentUser = { username: "bob" };
+    const container = await renderPage("");
+    expect(container.querySelector("h1")?.textContent).toBe(i18n.t("sharing.publicPhotosOf", { name: "ann" }));
   });
 });

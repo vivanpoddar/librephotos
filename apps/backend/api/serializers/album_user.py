@@ -831,6 +831,15 @@ class AlbumUserQuery(PublicViewQuery):
     )
 
 
+class PublicAlbumQuery(serializers.Serializer[None]):
+    username = serializers.CharField(
+        default="",
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="The album must be this user's: the exact name first, then any case",
+    )
+
+
 class AlbumSharingOptionsRequest(serializers.Serializer[None]):
     """Per-album overrides of the owner's public sharing defaults.
 

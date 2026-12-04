@@ -618,8 +618,9 @@ export async function fetchUserAlbum(
 }
 
 /** A public album by its link slug, for a visitor without a session. A 404 is an unknown or expired link. */
-export async function fetchPublicAlbum(client: ApiClient, slug: string): Promise<S.PublicAlbum> {
-  const res = await client.get<unknown>(`/public/albums/s/${encodeURIComponent(slug)}/`);
+export async function fetchPublicAlbum(client: ApiClient, slug: string, username?: string): Promise<S.PublicAlbum> {
+  const query = buildQuery({ username });
+  const res = await client.get<unknown>(`/public/albums/s/${encodeURIComponent(slug)}/${query}`);
   return parseResponse(S.FetchPublicAlbumResponse, res, "public album").results;
 }
 
